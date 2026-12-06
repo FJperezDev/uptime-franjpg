@@ -1,0 +1,39 @@
+name: uptime
+
+on:
+  schedule:
+    # Cada 10 minutos. GitHub no garantiza puntualidad: es best-effort.
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Comprobar servicios
+        run: python3 scripts/check.py
+
+      - name: Configurar git
+        run: |
+          git config user.name "uptime-bot"
+          git config user.email "uptime-bot@users.noreply.github.com"
+
+      - name: Commit y push si hay cambios
+        run: |
+          git add data/uptime.json
+          if git diff --cached --quiet; then
+            echo "Sin cambios en data/uptime.json; no se hace commit."
+          else
+            git commit -m "uptime: muestra $(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            git push
+          fi
