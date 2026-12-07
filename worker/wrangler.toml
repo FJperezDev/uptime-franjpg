@@ -1,0 +1,13 @@
+# Configuración opcional para desplegar con Wrangler.
+# El despliegue por dashboard de Cloudflare no necesita este archivo.
+
+name = "uptime-franjpg"
+main = "main.js"
+compatibility_date = "2026-01-01"
+
+kv_namespaces = [
+  { binding = "UPTIME", id = "RELLENAR_AL_CREAR_EL_NAMESPACE" },
+]
+
+[triggers]
+crons = ["*/10 * * * *"]

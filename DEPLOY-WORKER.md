@@ -1,0 +1,77 @@
+# Desplegar el monitor en Cloudflare Workers
+
+Guía para desplegar el monitor con el **dashboard de Cloudflare**, sin Wrangler
+ni tokens. El Worker publica el mismo JSON histórico de `scripts/check.py` en
+<https://status.franjpg.com/data.json>.
+
+## 1. Crear el namespace de KV
+
+1. En el dashboard de Cloudflare entra en **Storage & Databases → KV**.
+2. Pulsa **Create a namespace** (o **Create namespace**).
+3. Ponle el nombre `uptime-franjpg` y confirma.
+
+## 2. Crear el Worker
+
+1. Ve a **Workers & Pages → Create**.
+2. Elige **Worker** y ponle el nombre `uptime-franjpg`.
+3. Pulsa **Deploy** para crear el Worker con el código de ejemplo.
+4. Pulsa **Edit code**.
+5. Borra el contenido del editor y pega **todo** el contenido de
+   [`worker/main.js`](worker/main.js).
+6. Pulsa **Save and deploy**.
+
+## 3. Enlazar el KV como binding
+
+1. Dentro del Worker ve a **Settings → Bindings**.
+2. Pulsa **Add → KV namespace**.
+3. En **Variable name** escribe exactamente `UPTIME`.
+4. En **KV namespace** selecciona `uptime-franjpg`.
+5. Guarda el binding.
+
+> El código solo usa el binding `UPTIME`; no hay secretos ni variables de
+> entorno adicionales.
+
+## 4. Añadir el dominio personalizado
+
+1. Dentro del Worker ve a **Settings → Domains & Routes**.
+2. Pulsa **Add → Custom Domain**.
+3. Escribe `status.franjpg.com` y confirma.
+4. Cloudflare crea el registro DNS automáticamente.
+
+No hay que tocar el gateway ni el nginx del homelab: `status.franjpg.com`
+apunta directamente al Worker, no al origen local.
+
+## 5. Activar el cron trigger
+
+1. Dentro del Worker ve a **Settings → Triggers** (o **Settings → Trigger
+   Events**).
+2. En **Cron Triggers** pulsa **Add Cron Trigger**.
+3. Introduce la expresión `*/10 * * * *` (cada 10 minutos, UTC).
+4. Guarda el trigger.
+
+## 6. Verificar
+
+1. Abre <https://status.franjpg.com/data.json>. Al principio debe devolver la
+   semilla vacía:
+   `{"updated":null,"checks":[],"daily":[]}`.
+2. Espera a que se ejecute la primera ronda del cron (como máximo ~10 minutos).
+3. Recarga `/data.json` y comprueba que `updated` ya no es `null` y que
+   `checks` contiene una muestra nueva con los 14 targets.
+4. En **Workers & Pages → uptime-franjpg → Logs** puedes ver los errores de KV
+   o de red si algo no funciona.
+
+## 7. GitHub Actions como respaldo
+
+El workflow de GitHub Actions puede quedarse activo sin problema. Sigue
+guardando `data/uptime.json` en el repo como **muestreo de respaldo**; el Worker
+usa su propio KV y no compite con él. La landing intenta primero el Worker y,
+si falla o aún está vacío, cae al raw de GitHub.
+
+## Notas
+
+- `worker/wrangler.toml` es solo para quien prefiera desplegar con Wrangler. Al
+  crear el namespace, sustituye `RELLENAR_AL_CREAR_EL_NAMESPACE` por su `id`.
+- El Worker hace 14 peticiones HTTPS en paralelo con timeout de 15 s y poda el
+  histórico a 90 días / 12 960 muestras en cada ronda.
+- El endpoint `/data.json` responde con `Cache-Control: no-store` y
+  `Access-Control-Allow-Origin: *`; cualquier otra ruta devuelve 404.
