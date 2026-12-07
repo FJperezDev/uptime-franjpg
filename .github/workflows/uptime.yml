@@ -2,8 +2,13 @@ name: uptime
 
 on:
   schedule:
-    # Cada 10 minutos. GitHub no garantiza puntualidad: es best-effort.
-    - cron: "*/10 * * * *"
+    # GitHub no garantiza puntualidad: es best-effort y descarta/retarda
+    # corridas programadas bajo carga, sobre todo en minutos redondos (:00).
+    # Dos líneas separadas duplican las oportunidades y evitan los minutos
+    # peor tratados. Juntas cubren ~cada 10 min en minutos no redondos
+    # (4, 9, 14, 24, 34, 44, 54...) con refuerzo en 9/29/49.
+    - cron: "4-59/10 * * * *"
+    - cron: "9-59/20 * * * *"
   workflow_dispatch:
 
 permissions:
