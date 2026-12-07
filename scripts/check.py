@@ -158,6 +158,25 @@ def prune(checks: list[Check], now: datetime) -> list[Check]:
     return [check for _, check in kept]
 
 
+def dedupe_checks(checks: list[Check]) -> list[Check]:
+    """Elimina muestras con el mismo instante exacto ``t`` conservando la primera.
+
+    Poda extra para el caso de que dos corridas coincidan en el mismo minuto
+    (reintentos, cron solapado o ejecución manual): evita muestras duplicadas
+    sin alterar el orden del histórico.
+    """
+    seen: set[str] = set()
+    unique: list[Check] = []
+    for check in checks:
+        stamp = check.get("t")
+        if isinstance(stamp, str):
+            if stamp in seen:
+                continue
+            seen.add(stamp)
+        unique.append(check)
+    return unique
+
+
 def build_daily(checks: list[Check]) -> list[dict[str, Any]]:
     """Agrega por día UTC: sondas OK vs sondas totales."""
     days: dict[str, dict[str, Any]] = {}
@@ -230,6 +249,7 @@ def main() -> int:
         )
 
     history = prune(load_history(), now)
+    history = dedupe_checks(history)
     history.append({"t": stamp, "r": results})
     history = prune(history, now)
     daily = build_daily(history)

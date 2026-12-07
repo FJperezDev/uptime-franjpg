@@ -37,6 +37,21 @@ herramientas de observabilidad del propio homelab.
   repositorio; basta con un push o relanzarlos a mano (`workflow_dispatch`).
 - Cada ejecución es independiente y sin estado salvo el propio JSON versionado.
 
+## Fiabilidad del cron
+
+El cron de GitHub Actions es **best-effort**: puede retrasarse varios minutos y,
+bajo carga, descartar corridas programadas por completo. Los minutos redondos
+(`:00`, `:10`, `:20`...) son los peor tratados porque concentran la demanda.
+
+Por eso el `schedule` usa **minutos no redondos y dos líneas separadas**
+(`4-59/10` y `9-59/20`), que duplican las oportunidades de disparo y esquivan
+los minutos congestionados. Aun así, la expectativa realista es de **muestras
+cada ~10-15 minutos con huecos ocasionales**, no de un muestreo exacto.
+
+El widget de la landing ya tolera esos huecos: si el último chequeo tiene más
+de **30 minutos**, muestra el estado **"sin datos"** en lugar de inventar una
+caída. Un hueco de muestreo no equivale a una caída del servicio.
+
 ## Cómo añadir targets
 
 Edita la tupla `TARGETS` en [`scripts/check.py`](scripts/check.py) y añade el
