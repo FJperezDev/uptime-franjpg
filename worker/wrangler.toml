@@ -6,7 +6,7 @@ main = "main.js"
 compatibility_date = "2026-01-01"
 
 kv_namespaces = [
-  { binding = "UPTIME", id = "RELLENAR_AL_CREAR_EL_NAMESPACE" },
+  { binding = "UPTIME", id = "8fa0479712dd40ae91b8a7c6e1eff000" },
 ]
 
 [triggers]
