@@ -2,7 +2,16 @@
 
 Guía para desplegar el monitor con el **dashboard de Cloudflare**, sin Wrangler
 ni tokens. El Worker publica el mismo JSON histórico de `scripts/check.py` en
-<https://status.franjpg.com/data.json>.
+<https://status.fjperez.dev/data.json>.
+
+> **Migración desde status.franjpg.com:** si ya tienes el Worker desplegado,
+> no hace falta crear nada: abre **Workers & Pages → uptime-franjpg → Edit
+> code**, pega el contenido actualizado de [`worker/main.js`](worker/main.js)
+> y pulsa **Save and deploy**. Después añade el dominio personalizado
+> `status.fjperez.dev` (paso 4) y, si quieres, retira el antiguo
+> `status.franjpg.com`. El histórico de KV se conserva: los objetivos antiguos
+> de franjpg simplemente dejan de sondearse y el widget de la landing los
+> filtra por host canónico.
 
 ## 1. Crear el namespace de KV
 
@@ -35,10 +44,10 @@ ni tokens. El Worker publica el mismo JSON histórico de `scripts/check.py` en
 
 1. Dentro del Worker ve a **Settings → Domains & Routes**.
 2. Pulsa **Add → Custom Domain**.
-3. Escribe `status.franjpg.com` y confirma.
+3. Escribe `status.fjperez.dev` y confirma.
 4. Cloudflare crea el registro DNS automáticamente.
 
-No hay que tocar el gateway ni el nginx del homelab: `status.franjpg.com`
+No hay que tocar el gateway ni el nginx del homelab: `status.fjperez.dev`
 apunta directamente al Worker, no al origen local.
 
 ## 5. Activar el cron trigger
@@ -51,12 +60,12 @@ apunta directamente al Worker, no al origen local.
 
 ## 6. Verificar
 
-1. Abre <https://status.franjpg.com/data.json>. Al principio debe devolver la
+1. Abre <https://status.fjperez.dev/data.json>. Al principio debe devolver la
    semilla vacía:
    `{"updated":null,"checks":[],"daily":[]}`.
 2. Espera a que se ejecute la primera ronda del cron (como máximo ~10 minutos).
 3. Recarga `/data.json` y comprueba que `updated` ya no es `null` y que
-   `checks` contiene una muestra nueva con los 14 targets.
+   `checks` contiene una muestra nueva con los 10 targets de fjperez.dev.
 4. En **Workers & Pages → uptime-franjpg → Logs** puedes ver los errores de KV
    o de red si algo no funciona.
 
@@ -71,7 +80,7 @@ si falla o aún está vacío, cae al raw de GitHub.
 
 - `worker/wrangler.toml` es solo para quien prefiera desplegar con Wrangler. Al
   crear el namespace, sustituye `RELLENAR_AL_CREAR_EL_NAMESPACE` por su `id`.
-- El Worker hace 14 peticiones HTTPS en paralelo con timeout de 15 s y poda el
+- El Worker hace 10 peticiones HTTPS en paralelo con timeout de 15 s y poda el
   histórico a 90 días / 12 960 muestras en cada ronda.
 - El endpoint `/data.json` responde con `Cache-Control: no-store` y
   `Access-Control-Allow-Origin: *`; cualquier otra ruta devuelve 404.

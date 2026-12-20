@@ -1,5 +1,6 @@
 /**
- * Monitor de disponibilidad de franjpg en Cloudflare Workers.
+ * Monitor de disponibilidad de los servicios públicos de fjperez.dev en
+ * Cloudflare Workers.
  *
  * Sustituye el cron best-effort de GitHub Actions por un Cron Trigger de
  * Cloudflare (cada 10 minutos) y guarda el histórico completo en KV. El JSON
@@ -8,26 +9,24 @@
  *   { "updated": "...Z", "checks": [{ "t": "...Z", "r": { id: { ok, code, ms } } }],
  *     "daily": [{ "d": "YYYY-MM-DD", "up": n, "total": n }] }
  *
- * Sin dependencias externas. Pensado para desplegarse también pegando este
- * archivo directamente en el editor del dashboard de Cloudflare.
+ * El dominio franjpg.com queda reservado a servicios privados por LAN/VPN y no
+ * se monitoriza. Sin dependencias externas. Pensado para desplegarse también
+ * pegando este archivo directamente en el editor del dashboard de Cloudflare.
  */
 
-// id == hostname (con path cuando aplica). Debe coincidir con scripts/check.py.
+// id == hostname (con path cuando aplica). Solo fjperez.dev, el dominio
+// público. Debe coincidir EXACTAMENTE con scripts/check.py.
 const TARGETS = [
-  "franjpg.com",
-  "www.franjpg.com",
   "fjperez.dev",
   "www.fjperez.dev",
   "www.fjperez.dev/blog",
-  "finanzas.franjpg.com",
-  "fjcount.franjpg.com",
-  "calendar.franjpg.com",
-  "mates.franjpg.com",
-  "vault.franjpg.com",
-  "hedgedoc.franjpg.com",
-  "kanban.franjpg.com",
-  "monitor.franjpg.com",
-  "penpot.franjpg.com",
+  "www.fjperez.dev/mates",
+  "www.fjperez.dev/finanzas",
+  "www.fjperez.dev/fjcount",
+  "www.fjperez.dev/fjinvest",
+  "www.fjperez.dev/fjcore/api/docs",
+  "www.fjperez.dev/FJrecipes",
+  "www.fjperez.dev/calendar",
 ];
 
 const RETENTION_DAYS = 90;
@@ -218,7 +217,7 @@ async function runRound(env) {
   history = prune(history, now);
   history = dedupeChecks(history);
 
-  // Paralelizamos las 14 sondas para no consumir el tiempo del cron. probe()
+  // Paralelizamos las sondas para no consumir el tiempo del cron. probe()
   // no lanza, pero allSettled aísla cualquier fallo imprevisto de un target.
   const outcomes = await Promise.allSettled(TARGETS.map((target) => probe(target)));
 
