@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""Monitor externo de disponibilidad de los servicios de franjpg.
+"""Monitor externo de disponibilidad de los servicios públicos de fjperez.dev.
 
 Solo biblioteca estándar de Python: sin dependencias que instalar. Se ejecuta
 desde un runner de GitHub Actions (fuera de la red de casa) cada 10 minutos.
-Hace un GET HTTPS a cada servicio público, agrega el resultado a
+Hace un GET HTTPS a cada objetivo público, agrega el resultado a
 ``data/uptime.json`` y poda el histórico a los últimos 90 días naturales UTC.
+
+El dominio franjpg.com queda reservado a servicios privados por LAN/VPN y no
+se monitoriza: de cara pública su zona lleva tiempo devolviendo 530 y está en
+proceso de deprecación. La lista debe coincidir EXACTAMENTE con la de
+``worker/main.js``.
 
 Una caída es un dato, no un fallo del job: el script sale con código 0 aunque
 haya targets caídos. Solo devuelve código != 0 si no puede escribir el JSON.
@@ -35,22 +40,20 @@ USER_AGENT = (
     "uptime-franjpg/1.0 (+https://github.com/FJperezDev/uptime-franjpg)"
 )
 
-# id == hostname (con path cuando aplica).
+# id == hostname (con path cuando aplica). Solo fjperez.dev, el dominio
+# público; los vhosts privados de franjpg.com (Vaultwarden, Penpot, HedgeDoc,
+# monitor, Planka...) NO se publican ni se chequean desde Internet.
 TARGETS: tuple[str, ...] = (
-    "franjpg.com",
-    "www.franjpg.com",
     "fjperez.dev",
     "www.fjperez.dev",
     "www.fjperez.dev/blog",
-    "finanzas.franjpg.com",
-    "fjcount.franjpg.com",
-    "calendar.franjpg.com",
-    "mates.franjpg.com",
-    "vault.franjpg.com",
-    "hedgedoc.franjpg.com",
-    "kanban.franjpg.com",
-    "monitor.franjpg.com",
-    "penpot.franjpg.com",
+    "www.fjperez.dev/mates",
+    "www.fjperez.dev/finanzas",
+    "www.fjperez.dev/fjcount",
+    "www.fjperez.dev/fjinvest",
+    "www.fjperez.dev/fjcore/api/docs",
+    "www.fjperez.dev/FJrecipes",
+    "www.fjperez.dev/calendar",
 )
 
 Check = dict[str, Any]

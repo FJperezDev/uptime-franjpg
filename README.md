@@ -1,12 +1,19 @@
 # uptime-franjpg
 
-Monitor **externo** de disponibilidad del homelab y de los dominios públicos de
-franjpg. Un runner de GitHub Actions hace `GET HTTPS` a cada servicio cada
-10 minutos y publica el histórico en un único JSON público.
+Monitor **externo** de disponibilidad de los servicios públicos de
+`fjperez.dev`. Un Cloudflare Worker con Cron Trigger hace `GET HTTPS` a cada
+objetivo cada 10 minutos y publica el histórico en un JSON propio; un runner
+de GitHub Actions hace lo mismo como muestreo de respaldo.
 
-- **Dato público:**
+El dominio `franjpg.com` queda reservado a servicios privados por LAN/VPN y no
+se monitoriza: de cara pública su zona devuelve 530 y está en proceso de
+deprecación.
+
+- **Dato primario (Worker):** <https://status.fjperez.dev/data.json>
+- **Dato de respaldo (GitHub Actions):**
   <https://raw.githubusercontent.com/FJperezDev/uptime-franjpg/main/data/uptime.json>
-- **Código del monitor:** [`scripts/check.py`](scripts/check.py)
+- **Código del monitor:** [`scripts/check.py`](scripts/check.py) y
+  [`worker/main.js`](worker/main.js) (ambos con la misma lista de targets)
 - **Automatización:** [`.github/workflows/uptime.yml`](.github/workflows/uptime.yml)
 
 ## Por qué se mide desde fuera
@@ -54,12 +61,13 @@ caída. Un hueco de muestreo no equivale a una caída del servicio.
 
 ## Cómo añadir targets
 
-Edita la tupla `TARGETS` en [`scripts/check.py`](scripts/check.py) y añade el
-hostname. El `id` publicado es exactamente ese string.
+Edita la tupla `TARGETS` en [`scripts/check.py`](scripts/check.py) y el array
+`TARGETS` en [`worker/main.js`](worker/main.js) — **deben coincidir
+exactamente**. El `id` publicado es ese mismo string.
 
 ```python
 TARGETS = (
-    "franjpg.com",
+    "fjperez.dev",
     "www.fjperez.dev",
     "www.fjperez.dev/blog",   # hostname + path
     # ...
@@ -69,6 +77,8 @@ TARGETS = (
 Requisitos: el servicio debe ser accesible por **HTTPS público** y devolver un
 código `2xx`/`3xx` cuando está sano. No pongas URLs privadas ni nada que
 requiera autenticación: el JSON es público y el runner no tiene credenciales.
+Los vhosts privados de `franjpg.com` (Vaultwarden, Penpot, HedgeDoc, monitor,
+Planka...) no cumplen ese requisito y por eso no son targets.
 
 ## Estructura del JSON
 
@@ -81,7 +91,7 @@ Archivo compacto, sin secretos:
     {
       "t": "2026-12-07T00:00:00Z",
       "r": {
-        "franjpg.com": { "ok": true, "code": 200, "ms": 142 },
+        "fjperez.dev": { "ok": true, "code": 200, "ms": 142 },
         "www.fjperez.dev/blog": { "ok": false, "code": null, "ms": 15000 }
       }
     }
