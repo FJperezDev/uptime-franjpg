@@ -27,6 +27,8 @@ const TARGETS = [
   "www.fjperez.dev/fjcore/api/docs",
   "www.fjperez.dev/FJrecipes",
   "www.fjperez.dev/calendar",
+  // El propio monitor: endpoint público del que depende la Landing.
+  "status.fjperez.dev/data.json",
 ];
 
 const RETENTION_DAYS = 90;

@@ -1,86 +1,86 @@
 # Desplegar el monitor en Cloudflare Workers
 
-Guía para desplegar el monitor con el **dashboard de Cloudflare**, sin Wrangler
-ni tokens. El Worker publica el mismo JSON histórico de `scripts/check.py` en
-<https://status.fjperez.dev/data.json>.
+Guía para desplegar el monitor en la **cuenta de fjperez.dev**
+(Fjperez.dev@gmail.com). El Worker publica el mismo JSON histórico de
+`scripts/check.py` en <https://status.fjperez.dev/data.json>.
 
-> **Migración desde status.franjpg.com:** si ya tienes el Worker desplegado,
-> no hace falta crear nada: abre **Workers & Pages → uptime-franjpg → Edit
-> code**, pega el contenido actualizado de [`worker/main.js`](worker/main.js)
-> y pulsa **Save and deploy**. Después añade el dominio personalizado
-> `status.fjperez.dev` (paso 4) y, si quieres, retira el antiguo
-> `status.franjpg.com`. El histórico de KV se conserva: los objetivos antiguos
-> de franjpg simplemente dejan de sondearse y el widget de la landing los
-> filtra por host canónico.
+**Estado actual (2026-12-20):** desplegado y verificado — worker
+`uptime-fjperez`, KV `uptime-fjperez`, binding `UPTIME`, cron `*/10 * * * *`
+(UTC) y dominio custom `status.fjperez.dev`.
 
-## 1. Crear el namespace de KV
+> **Aviso importante:** el dominio custom debe apuntar al worker
+> **`uptime-fjperez`** y a ningún otro. Si lo adjuntas a un worker distinto
+> (p. ej. uno creado a mano con la plantilla «Hello World»), la landing
+> recibirá basura aunque el worker bueno esté perfectamente desplegado. El
+> script de la opción A detecta ese caso y lo corrige automáticamente.
 
-1. En el dashboard de Cloudflare entra en **Storage & Databases → KV**.
-2. Pulsa **Create a namespace** (o **Create namespace**).
-3. Ponle el nombre `uptime-franjpg` y confirma.
+## Opción A — Script idempotente por API (recomendada)
 
-## 2. Crear el Worker
+Todo el despliegue está versionado en el repo `infra`:
+`cloudflare/deploy-uptime-worker.sh`. Crea o converge **todo** el stack y
+falla rápido si algo no cuadra.
 
-1. Ve a **Workers & Pages → Create**.
-2. Elige **Worker** y ponle el nombre `uptime-franjpg`.
-3. Pulsa **Deploy** para crear el Worker con el código de ejemplo.
-4. Pulsa **Edit code**.
-5. Borra el contenido del editor y pega **todo** el contenido de
-   [`worker/main.js`](worker/main.js).
-6. Pulsa **Save and deploy**.
+1. El token `TOKEN_FJPEREZ_WORKERS` debe estar en
+   `/home/franc/infra/cloudflare/.env` (permisos: Workers Scripts Write,
+   Workers KV Storage Write y, para el attach del dominio,
+   Zone → DNS Edit + Zone → Workers Routes Edit sobre `fjperez.dev`).
+2. Ejecuta:
 
-## 3. Enlazar el KV como binding
+   ```sh
+   bash /home/franc/infra/cloudflare/deploy-uptime-worker.sh
+   ```
 
-1. Dentro del Worker ve a **Settings → Bindings**.
-2. Pulsa **Add → KV namespace**.
-3. En **Variable name** escribe exactamente `UPTIME`.
-4. En **KV namespace** selecciona `uptime-franjpg`.
-5. Guarda el binding.
+3. El script, en orden: verifica el token, encuentra o crea el namespace KV
+   `uptime-fjperez`, sube `worker/main.js` como módulo con el binding
+   `UPTIME`, programa el cron `*/10 * * * *`, **comprueba que el dominio
+   `status.fjperez.dev` apunta a `uptime-fjperez`** (si apunta a otro
+   servicio, lo desadjunta y lo reasigna), y verifica DNS + endpoint.
 
-> El código solo usa el binding `UPTIME`; no hay secretos ni variables de
-> entorno adicionales.
+Es seguro re-ejecutarlo: es idempotente y converge al estado deseado.
 
-## 4. Añadir el dominio personalizado
+## Opción B — Dashboard a mano
 
-1. Dentro del Worker ve a **Settings → Domains & Routes**.
-2. Pulsa **Add → Custom Domain**.
-3. Escribe `status.fjperez.dev` y confirma.
-4. Cloudflare crea el registro DNS automáticamente.
+Si prefieres el dashboard, usa **exactamente estos nombres**:
 
-No hay que tocar el gateway ni el nginx del homelab: `status.fjperez.dev`
-apunta directamente al Worker, no al origen local.
+1. **KV**: Storage & Databases → KV → Create namespace → `uptime-fjperez`.
+2. **Worker**: Workers & Pages → Create → Worker → `uptime-fjperez` →
+   Deploy → Edit code → pega todo [`worker/main.js`](worker/main.js) →
+   Save and deploy.
+3. **Binding**: Settings → Bindings → Add → KV namespace → variable
+   `UPTIME` → namespace `uptime-fjperez`.
+4. **Cron**: Settings → Triggers → Add Cron Trigger → `*/10 * * * *`.
+5. **Dominio**: Settings → Domains & Routes → Add → Custom Domain →
+   `status.fjperez.dev` (crea el registro DNS solo; no toques el nginx del
+   homelab: este hostname apunta al Worker, no al origen local).
 
-## 5. Activar el cron trigger
+No hay secretos ni variables de entorno: el código solo usa el binding
+`UPTIME`.
 
-1. Dentro del Worker ve a **Settings → Triggers** (o **Settings → Trigger
-   Events**).
-2. En **Cron Triggers** pulsa **Add Cron Trigger**.
-3. Introduce la expresión `*/10 * * * *` (cada 10 minutos, UTC).
-4. Guarda el trigger.
+## Verificar
 
-## 6. Verificar
+1. Abre <https://status.fjperez.dev/data.json>. Recién desplegado devuelve
+   la semilla vacía: `{"updated":null,"checks":[],"daily":[]}`.
+2. Espera la primera ronda del cron (≤ ~10 minutos; la primera puede
+   saltarse por el lag de activación — la siguiente ya escribe).
+3. Recarga y comprueba que `updated` no es `null` y que `checks` trae una
+   muestra con los **11 targets**: los 10 servicios públicos de
+   fjperez.dev más el propio endpoint `status.fjperez.dev/data.json`
+   (auto-vigilancia del dato que consume la landing).
+4. Si algo falla: **Workers & Pages → uptime-fjperez → Logs** muestra los
+   errores de KV o de red.
 
-1. Abre <https://status.fjperez.dev/data.json>. Al principio debe devolver la
-   semilla vacía:
-   `{"updated":null,"checks":[],"daily":[]}`.
-2. Espera a que se ejecute la primera ronda del cron (como máximo ~10 minutos).
-3. Recarga `/data.json` y comprueba que `updated` ya no es `null` y que
-   `checks` contiene una muestra nueva con los 10 targets de fjperez.dev.
-4. En **Workers & Pages → uptime-franjpg → Logs** puedes ver los errores de KV
-   o de red si algo no funciona.
+## GitHub Actions como respaldo
 
-## 7. GitHub Actions como respaldo
-
-El workflow de GitHub Actions puede quedarse activo sin problema. Sigue
-guardando `data/uptime.json` en el repo como **muestreo de respaldo**; el Worker
-usa su propio KV y no compite con él. La landing intenta primero el Worker y,
-si falla o aún está vacío, cae al raw de GitHub.
+El workflow de GitHub Actions sigue guardando `data/uptime.json` en el repo
+como **muestreo de respaldo**; el Worker usa su propio KV y no compite con
+él. La landing intenta primero el Worker y, si falla o aún está vacío, cae
+al raw de GitHub.
 
 ## Notas
 
-- `worker/wrangler.toml` es solo para quien prefiera desplegar con Wrangler. Al
-  crear el namespace, sustituye `RELLENAR_AL_CREAR_EL_NAMESPACE` por su `id`.
-- El Worker hace 10 peticiones HTTPS en paralelo con timeout de 15 s y poda el
+- `worker/wrangler.toml` es solo para quien prefiera Wrangler. Al crear el
+  namespace, sustituye `RELLENAR_AL_CREAR_EL_NAMESPACE` por su `id`.
+- El Worker sondea en paralelo con timeout de 15 s por target y poda el
   histórico a 90 días / 12 960 muestras en cada ronda.
-- El endpoint `/data.json` responde con `Cache-Control: no-store` y
+- `/data.json` responde con `Cache-Control: no-store` y
   `Access-Control-Allow-Origin: *`; cualquier otra ruta devuelve 404.
