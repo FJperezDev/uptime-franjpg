@@ -1,8 +1,9 @@
 # Desplegar el monitor en Cloudflare Workers
 
 Guía para desplegar el monitor con el **dashboard de Cloudflare**, sin Wrangler
-ni tokens. El Worker publica el mismo JSON histórico de `scripts/check.py` en
-<https://status.fjperez.dev/data.json>.
+ni tokens. El Worker publica el histórico en
+<https://status.fjperez.dev/data.json> y es la **única** fuente del widget de
+disponibilidad de la landing.
 
 > **Migración desde status.franjpg.com:** si ya tienes el Worker desplegado,
 > no hace falta crear nada: abre **Workers & Pages → uptime-franjpg → Edit
@@ -69,12 +70,14 @@ apunta directamente al Worker, no al origen local.
 4. En **Workers & Pages → uptime-franjpg → Logs** puedes ver los errores de KV
    o de red si algo no funciona.
 
-## 7. GitHub Actions como respaldo
+## 7. GitHub Actions (retirado)
 
-El workflow de GitHub Actions puede quedarse activo sin problema. Sigue
-guardando `data/uptime.json` en el repo como **muestreo de respaldo**; el Worker
-usa su propio KV y no compite con él. La landing intenta primero el Worker y,
-si falla o aún está vacío, cae al raw de GitHub.
+El muestreo de respaldo por GitHub Actions (`scripts/check.py` →
+`data/uptime.json`) se retiró en 2026-12: cron best-effort con fallos
+intermitentes y miles de commits de datos ensuciando el historial del repo.
+El Worker de Cloudflare queda como única fuente; la landing lee directamente
+de <https://status.fjperez.dev/data.json>. El histórico de muestras del repo
+se conserva en el historial de git.
 
 ## Notas
 

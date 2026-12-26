@@ -2,12 +2,14 @@
  * Monitor de disponibilidad de los servicios públicos de fjperez.dev en
  * Cloudflare Workers.
  *
- * Sustituye el cron best-effort de GitHub Actions por un Cron Trigger de
- * Cloudflare (cada 10 minutos) y guarda el histórico completo en KV. El JSON
- * publicado mantiene EXACTAMENTE el mismo formato que scripts/check.py:
+ * Un Cron Trigger (cada 10 minutos) hace GET HTTPS a cada objetivo y guarda
+ * el histórico completo en KV, servido en /data.json con este formato:
  *
  *   { "updated": "...Z", "checks": [{ "t": "...Z", "r": { id: { ok, code, ms } } }],
  *     "daily": [{ "d": "YYYY-MM-DD", "up": n, "total": n }] }
+ *
+ * (El formato es el mismo que publicaba el viejo scripts/check.py, el
+ * muestreo de respaldo por GitHub Actions retirado en 2026-12.)
  *
  * El dominio franjpg.com queda reservado a servicios privados por LAN/VPN y no
  * se monitoriza. Sin dependencias externas. Pensado para desplegarse también
@@ -15,7 +17,7 @@
  */
 
 // id == hostname (con path cuando aplica). Solo fjperez.dev, el dominio
-// público. Debe coincidir EXACTAMENTE con scripts/check.py.
+// público. Es también el id publicado en el JSON.
 const TARGETS = [
   "fjperez.dev",
   "www.fjperez.dev",
@@ -90,8 +92,8 @@ async function probe(target) {
     clearTimeout(timer);
   }
 
-  // Medimos igual que check.py: al recibir la respuesta (cabeceras), antes de
-  // consumir el cuerpo. Después liberamos el cuerpo para no dejar la conexión
+  // Medimos al recibir la respuesta (cabeceras), antes de consumir el
+  // cuerpo. Después liberamos el cuerpo para no dejar la conexión
   // abierta. Un fallo al cancelar no altera el resultado de la sonda.
   const elapsedMs = Math.round(Date.now() - started);
   if (response && response.body) {
@@ -140,7 +142,6 @@ async function loadHistory(env) {
 
 /**
  * Conserva solo muestras de los últimos 90 días naturales UTC, con tope duro.
- * Equivale a prune() de scripts/check.py.
  */
 function prune(checks, now) {
   const cutoff = new Date(
